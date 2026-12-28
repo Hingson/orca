@@ -1,6 +1,9 @@
 name: Build Custom Windows Installer
 
 on:
+  schedule:
+    # Weekly check every Monday at 02:00 UTC (10:00 UTC+8 / Beijing time)
+    - cron: '0 2 * * 1'
   workflow_dispatch:
     inputs:
       sync_upstream:
@@ -17,11 +20,63 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-win:
+  check-upstream:
     # Safety guard: never run on the upstream stablyai/orca repository.
     if: github.repository != 'stablyai/orca'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+      upstream_tag: ${{ steps.check.outputs.upstream_tag }}
+      upstream_version: ${{ steps.check.outputs.upstream_version }}
+      release_tag: ${{ steps.check.outputs.release_tag }}
+    steps:
+      - name: Check upstream latest stable release
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          UPSTREAM_TAG="$(gh api repos/stablyai/orca/releases/latest --jq '.tag_name')"
+          UPSTREAM_VER="${UPSTREAM_TAG#v}"
+          RELEASE_TAG="custom-win-${UPSTREAM_TAG}"
+          echo "Upstream latest stable release: ${UPSTREAM_TAG} (version ${UPSTREAM_VER})"
+          echo "Target fork release tag: ${RELEASE_TAG}"
+
+          ALREADY_BUILT="false"
+          if gh release view "$RELEASE_TAG" -R "$GH_REPO" >/dev/null 2>&1; then
+            ALREADY_BUILT="true"
+          fi
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            SHOULD_BUILD="true"
+            echo "Manual workflow_dispatch requested; proceeding with build."
+          elif [ "$ALREADY_BUILT" = "true" ]; then
+            SHOULD_BUILD="false"
+            echo "Release ${RELEASE_TAG} already exists in ${GH_REPO}; skipping Windows build."
+          else
+            SHOULD_BUILD="true"
+            echo "New upstream release ${UPSTREAM_TAG} detected; triggering Windows build."
+          fi
+
+          echo "should_build=${SHOULD_BUILD}" >> "$GITHUB_OUTPUT"
+          echo "upstream_tag=${UPSTREAM_TAG}" >> "$GITHUB_OUTPUT"
+          echo "upstream_version=${UPSTREAM_VER}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+
+  build-win:
+    needs: check-upstream
+    # Safety guard: never run on the upstream stablyai/orca repository.
+    if: github.repository != 'stablyai/orca' && needs.check-upstream.outputs.should_build == 'true'
     runs-on: windows-2022
     timeout-minutes: 90
+    permissions:
+      contents: write
     env:
       ORCA_BACKGROUND_LAUNCH: '1'
       JOBS: max
@@ -39,7 +94,7 @@ jobs:
 
       - name: Sync & rebase onto upstream stablyai/orca main
         id: sync
-        if: inputs.sync_upstream
+        if: github.event_name == 'schedule' || inputs.sync_upstream
         shell: bash
         run: |
           set -euo pipefail
@@ -65,15 +120,20 @@ jobs:
 
       - name: Compute release tag and version
         id: meta
+        env:
+          UPSTREAM_TAG: ${{ needs.check-upstream.outputs.upstream_tag }}
+          UPSTREAM_VER: ${{ needs.check-upstream.outputs.upstream_version }}
+          RELEASE_TAG: ${{ needs.check-upstream.outputs.release_tag }}
         shell: bash
         run: |
           set -euo pipefail
           SHORT_SHA="$(git rev-parse --short=8 HEAD)"
-          STAMP="$(date -u +%Y%m%d)"
-          PKG_VER="$(node -p "require('./package.json').version")"
+          PKG_VER="${UPSTREAM_VER:-$(node -p "require('./package.json').version")}"
+          TAG="${RELEASE_TAG:-custom-win-$(date -u +%Y%m%d)-${SHORT_SHA}}"
           echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
-          echo "tag=custom-win-${STAMP}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${PKG_VER}" >> "$GITHUB_OUTPUT"
+          echo "upstream_tag=${UPSTREAM_TAG:-v${PKG_VER}}" >> "$GITHUB_OUTPUT"
 
       - name: Setup pnpm
         uses: pnpm/setup@v2
@@ -134,6 +194,8 @@ jobs:
         run: pnpm run build:release
 
       - name: Package Windows installer (unsigned)
+        env:
+          ORCA_LOCAL_BUILD_VERSION: ${{ steps.meta.outputs.version }}
         shell: pwsh
         run: |
           node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
@@ -148,11 +210,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ steps.meta.outputs.tag }}
           PKG_VER: ${{ steps.meta.outputs.version }}
+          UPSTREAM_TAG: ${{ steps.meta.outputs.upstream_tag }}
           SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
         shell: bash
         run: |
           set -euo pipefail
           HEAD_SHA="$(git rev-parse HEAD)"
+          NOTES="Unsigned Windows build synced with upstream ${UPSTREAM_TAG} (branch \`${GITHUB_REF_NAME}\`, commit \`${SHORT_SHA}\`) with browser SSL certificate ignore toggle and LAN certificate prompt."
           mapfile -t ASSETS < <(find dist -maxdepth 1 -type f \( -name "*.exe" -o -name "*.blockmap" -o -name "latest*.yml" \))
           if [ "${#ASSETS[@]}" -eq 0 ]; then
             echo "::error::No Windows installer artifacts found in dist/"
@@ -160,12 +224,15 @@ jobs:
           fi
           if gh release view "$TAG" -R "$GH_REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" "${ASSETS[@]}" -R "$GH_REPO" --clobber
+            gh release edit "$TAG" -R "$GH_REPO" \
+              --title "Orca Custom Win v${PKG_VER} (${SHORT_SHA})" \
+              --notes "$NOTES"
           else
             gh release create "$TAG" "${ASSETS[@]}" \
               -R "$GH_REPO" \
               --target "$HEAD_SHA" \
               --title "Orca Custom Win v${PKG_VER} (${SHORT_SHA})" \
-              --notes "Unsigned Windows build from branch \`${GITHUB_REF_NAME}\` (commit \`${SHORT_SHA}\`) with browser SSL certificate ignore toggle and LAN certificate prompt."
+              --notes "$NOTES"
           fi
 
       - name: Keep only the latest 3 custom-win releases
