@@ -267,6 +267,8 @@ export type GlobalSettings = GlobalSettingsBase & {
   floatingTerminalEnabled: boolean
   /** Main-side new-page kill switch for paired Electron client-hosted browser placement. */
   browserClientHostedRemoteEnabled?: boolean
+  /** Opt-in: ignore TLS certificate errors in the built-in browser for all hosts (testing convenience); default false. */
+  browserIgnoreCertificateErrors?: boolean
   /** No longer read: Orca's Antigravity ACP server is retired. Kept so older clients' updates of
    *  this host-owned key are still accepted. */
   antigravityServerAutoUpdateEnabled?: boolean

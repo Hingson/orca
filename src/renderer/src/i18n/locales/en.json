@@ -795,7 +795,9 @@
       "findOnPage": "Find on page",
       "profile": "Profile",
       "annotateModeWithShortcut": "Annotate, grab or draw ({{value0}})",
-      "annotateMode": "Annotate, grab or draw"
+      "annotateMode": "Annotate, grab or draw",
+      "ignoreCertsActive": "Ignoring SSL certificate errors (all hosts) — click to restore verification",
+      "ignoreCertsInactive": "SSL certificate verification enabled — click to ignore errors for testing"
     },
     "loadStall": {
       "waitingForHost": "Waiting for {{host}}…"
@@ -1727,6 +1729,16 @@
           "idle": "idle",
           "sleep": "sleep",
           "performance": "performance"
+        }
+      },
+      "ignoreCertificateErrors": {
+        "title": "Ignore SSL certificate errors",
+        "description": "Automatically bypass HTTPS certificate warnings for all IPs and domains in built-in browser tabs (intended for testing).",
+        "searchKeywords": {
+          "ssl": "ssl",
+          "tls": "tls",
+          "https": "https",
+          "certificate": "certificate"
         }
       },
       "sessionHost": {

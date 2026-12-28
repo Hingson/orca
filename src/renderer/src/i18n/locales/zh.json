@@ -600,6 +600,16 @@
           "performance": "性能"
         }
       },
+      "ignoreCertificateErrors": {
+        "title": "忽略 SSL 证书错误",
+        "description": "在内置浏览器标签页中自动跳过所有 IP 和域名的 HTTPS 证书校验（仅建议测试时开启）。",
+        "searchKeywords": {
+          "ssl": "ssl",
+          "tls": "tls",
+          "https": "https",
+          "certificate": "证书"
+        }
+      },
       "sessionHost": {
         "sshDetail": "此 SSH 主机的页面会在这台电脑上打开"
       },
@@ -26605,7 +26615,9 @@
       "findOnPage": "在页面中查找",
       "profile": "配置文件",
       "annotateModeWithShortcut": "注释、抓取或绘制（{{value0}}）",
-      "annotateMode": "注释、抓取或绘制"
+      "annotateMode": "注释、抓取或绘制",
+      "ignoreCertsActive": "已忽略 SSL 证书校验（所有地址）— 点击恢复严格校验",
+      "ignoreCertsInactive": "SSL 证书校验已开启 — 点击在测试时忽略所有证书错误"
     },
     "loadStall": {
       "waitingForHost": "正在等待 {{host}}…"

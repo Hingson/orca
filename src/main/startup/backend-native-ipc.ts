@@ -133,7 +133,8 @@ export function registerBackendNativeIpc(options: RegisterBackendNativeIpcOption
     browserManager.setSettingsResolver(() => ({
       keybindings: state.core.keybindings?.getOverrides(),
       floatingWorkspaceShortcutsActive:
-        state.core.keybindings?.committedFloatingWorkspaceShortcutsActive()
+        state.core.keybindings?.committedFloatingWorkspaceShortcutsActive(),
+      ignoreCertificateErrors: nativeSettings.getSettings().browserIgnoreCertificateErrors === true
     }))
   })
 

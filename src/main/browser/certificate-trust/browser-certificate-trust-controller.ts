@@ -3,10 +3,8 @@ import type {
   BrowserCertificateFailure,
   BrowserCertificateProceedResult
 } from '#shared/browser/workspaces/browser-workspace-types'
-import {
-  isEligibleLocalCertificateHost,
-  toSecureCertificateEndpoint
-} from '#shared/browser/navigation/browser-url'
+import { toSecureCertificateEndpoint } from '#shared/browser/navigation/browser-url'
+import { isEligibleCertificateTrustHost } from '#shared/browser/certificate-trust/eligible-certificate-trust-host'
 import {
   certificateChallengeIdentityMatches,
   CERTIFICATE_CHALLENGE_TTL_MS,
@@ -76,6 +74,15 @@ export class BrowserCertificateTrustController {
       }
       const identity = { secureEndpoint: endpoint, leafCertificateSha256: digest, error }
       const session = args.webContents.session
+      if (
+        this.sessions.has(session) &&
+        this.dependencies.shouldIgnoreCertificateErrors?.() === true
+      ) {
+        this.clearPending(args.webContents.id, true)
+        args.event.preventDefault()
+        answer(true)
+        return
+      }
       if (this.sessions.has(session) && this.decisions.trusts(session, identity)) {
         args.event.preventDefault()
         answer(true)
@@ -85,7 +92,7 @@ export class BrowserCertificateTrustController {
         args.isMainFrame &&
         parsed.protocol === 'https:' &&
         error === SUPPORTED_CERTIFICATE_ERROR &&
-        isEligibleLocalCertificateHost(parsed.hostname) &&
+        isEligibleCertificateTrustHost(parsed.hostname) &&
         this.sessions.has(session) &&
         this.decisions.canOffer(session, identity)
       ) {

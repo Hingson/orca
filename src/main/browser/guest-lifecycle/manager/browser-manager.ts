@@ -67,6 +67,8 @@ export class BrowserManager {
   getFloatingWorkspaceShortcutsActive(): boolean {
     return this.settingsResolver?.().floatingWorkspaceShortcutsActive === true
   }
+  getIgnoreCertificateErrors = (): boolean =>
+    this.settingsResolver?.().ignoreCertificateErrors === true
 
   setDictationShortcutForwardingPredicate(predicate: (() => boolean) | null): void {
     this.shouldForwardDictationShortcut = predicate
@@ -372,6 +374,7 @@ export const browserCertificateTrustController = new BrowserCertificateTrustCont
     browserManager.getGuestWebContentsId(browserPageId),
   resolveWebContents: (webContentsId) => webContents.fromId(webContentsId) ?? null,
   onFailureChanged: (webContentsId, failure, navigationUrl) =>
-    browserManager.notifyCertificateFailureChanged(webContentsId, failure, navigationUrl)
+    browserManager.notifyCertificateFailureChanged(webContentsId, failure, navigationUrl),
+  shouldIgnoreCertificateErrors: () => browserManager.getIgnoreCertificateErrors()
 })
 browserManager.setCertificateTrustController(browserCertificateTrustController)

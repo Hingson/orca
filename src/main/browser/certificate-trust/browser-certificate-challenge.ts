@@ -23,6 +23,7 @@ export type BrowserCertificateTrustControllerDependencies = {
   ) => void
   now?: () => number
   createChallengeId?: () => string
+  shouldIgnoreCertificateErrors?: () => boolean
 }
 
 export type PendingCertificateChallenge = {

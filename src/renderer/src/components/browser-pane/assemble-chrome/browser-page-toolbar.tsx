@@ -10,6 +10,7 @@ import type { BrowserReloadTrigger } from '../navigate/browser-reload-action'
 import BrowserAddressBar from './address-bar/BrowserAddressBar'
 import { BrowserChromeToolbar } from './toolbar/browser-chrome-toolbar'
 import { BrowserPasswordSaveButton } from '../passwords/BrowserPasswordSaveButton'
+import { BrowserCertTrustToggleButton } from './toolbar/browser-cert-trust-toggle-button'
 import { BrowserReloadControl } from './toolbar/browser-reload-control'
 import { BrowserToolbarMenu } from './toolbar/BrowserToolbarMenu'
 import {
@@ -193,6 +194,10 @@ export function BrowserPageToolbar({
           trailing={
             <>
               <BrowserPasswordSaveButton browserPageId={browserPageId} isActive={isActive} />
+              <BrowserCertTrustToggleButton
+                loadFailed={loadFailed}
+                onEnableReload={() => runReloadTrigger('reload')}
+              />
               <BrowserPageStateChips
                 browserPageId={browserPageId}
                 siteDisplaySource={siteDisplaySource}

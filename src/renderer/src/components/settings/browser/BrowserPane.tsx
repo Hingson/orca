@@ -17,6 +17,8 @@ import { BrowserHomePageSetting } from './BrowserHomePageSetting'
 import { BrowserDefaultZoomSetting } from './BrowserDefaultZoomSetting'
 import { BrowserMemorySaverSetting } from './BrowserMemorySaverSetting'
 import { getBrowserMemorySaverSearchEntry } from './browser-memory-saver-search'
+import { BrowserIgnoreCertsSetting } from './BrowserIgnoreCertsSetting'
+import { getBrowserIgnoreCertsSearchEntry } from './browser-ignore-certs-search'
 import { BrowserUseSetup } from './use/BrowserUsePane'
 import { BrowserSearchEngineSetting } from './BrowserSearchEngineSetting'
 import { BrowserLinkRoutingGroup } from './routing/BrowserLinkRoutingGroup'
@@ -138,6 +140,9 @@ export function BrowserPane({
   const showMemorySaver =
     !isWebClientLocation() &&
     matchesSettingsSearch(searchQuery, [getBrowserMemorySaverSearchEntry()])
+  const showIgnoreCerts =
+    !isWebClientLocation() &&
+    matchesSettingsSearch(searchQuery, [getBrowserIgnoreCertsSearchEntry()])
   const showBrowserUse = matchesSettingsSearch(searchQuery, getBrowserUsePaneSearchEntries())
   const isMac = isMacUserAgent()
   const linkRoutingDescription = getBrowserLinkRoutingDescription(
@@ -267,6 +272,7 @@ export function BrowserPane({
       showSearchEngine ||
       showDefaultZoom ||
       showMemorySaver ||
+      showIgnoreCerts ||
       showUserAgent ||
       showSitePermissions ||
       showLinkRouting ||
@@ -303,6 +309,10 @@ export function BrowserPane({
 
           {showMemorySaver ? (
             <BrowserMemorySaverSetting settings={settings} updateSettings={updateSettings} />
+          ) : null}
+
+          {showIgnoreCerts ? (
+            <BrowserIgnoreCertsSetting settings={settings} updateSettings={updateSettings} />
           ) : null}
 
           {showUserAgent ? <BrowserUserAgentSetting /> : null}

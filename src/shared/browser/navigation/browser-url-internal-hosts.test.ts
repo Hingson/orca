@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isEligibleLocalCertificateHost, normalizeBrowserNavigationUrl } from './browser-url'
+import { isEligibleCertificateTrustHost } from '../certificate-trust/eligible-certificate-trust-host'
 
 describe('internal addresses with paths or query params', () => {
   it.each([
@@ -88,5 +89,37 @@ describe('internal addresses with paths or query params', () => {
   it('only relaxes underscore hosts for typed input and keeps certificate checks strict', () => {
     expect(normalizeBrowserNavigationUrl('my_app.local:3000')).toBe('https://my_app.local:3000/')
     expect(isEligibleLocalCertificateHost('my_app.localhost')).toBe(false)
+    expect(isEligibleLocalCertificateHost('192.168.0.1')).toBe(false)
+    expect(isEligibleLocalCertificateHost('edge-gateway-0a9305.local')).toBe(false)
+  })
+
+  it.each([
+    ['localhost', true],
+    ['sub.localhost', true],
+    ['127.0.0.1', true],
+    ['::1', true],
+    ['[::1]', true],
+    ['192.168.0.1', true],
+    ['10.0.0.5', true],
+    ['172.16.0.199', true],
+    ['100.64.0.1', true],
+    ['169.254.1.2', true],
+    ['edge-gateway-0a9305.local', true],
+    ['fe80::1', true],
+    ['fd00::1', true],
+    ['[::ffff:192.168.0.1]', true],
+    ['0.0.0.0', false],
+    ['0.1.2.3', false],
+    ['::', false],
+    ['[::]', false],
+    ['example.com', false],
+    ['8.8.8.8', false],
+    ['172.32.0.1', false],
+    ['192.169.0.1', false],
+    ['2001:4860:4860::8888', false],
+    ['my_app.local', false],
+    ['my_app.localhost', false]
+  ])('isEligibleCertificateTrustHost(%s) === %s', (host, expected) => {
+    expect(isEligibleCertificateTrustHost(host)).toBe(expected)
   })
 })

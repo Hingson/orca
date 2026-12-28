@@ -104,7 +104,8 @@ export async function initializeMainProcessAccountServices(
     browserManager.setSettingsResolver(() => ({
       keybindings: core.keybindings?.getOverrides(),
       floatingWorkspaceShortcutsActive:
-        core.keybindings?.committedFloatingWorkspaceShortcutsActive()
+        core.keybindings?.committedFloatingWorkspaceShortcutsActive(),
+      ignoreCertificateErrors: store.getSettings().browserIgnoreCertificateErrors === true
     }))
   )
   setAgentBrowserUseEnabledResolver(() => store.getSettings().agentBrowserUseEnabled !== false)
