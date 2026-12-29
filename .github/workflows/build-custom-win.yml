@@ -90,6 +90,7 @@ jobs:
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
+          token: ${{ secrets.SYNC_PAT || github.token }}
           persist-credentials: true
 
       - name: Sync & rebase onto upstream stablyai/orca main
@@ -110,12 +111,23 @@ jobs:
             exit 1
           fi
           AFTER="$(git rev-parse HEAD)"
+          TARGET_SHA="$AFTER"
           if [ "$BEFORE" != "$AFTER" ]; then
             echo "Rebased $BRANCH from $BEFORE to $AFTER; pushing updated branch..."
-            git push origin "HEAD:${BRANCH}" --force-with-lease
+            if ! PUSH_ERR="$(git push origin "HEAD:${BRANCH}" --force-with-lease 2>&1)"; then
+              echo "$PUSH_ERR"
+              if echo "$PUSH_ERR" | grep -qiE "workflows|workflow"; then
+                echo "::warning::Skipped pushing rebased branch back to origin because upstream touched .github/workflows/ and GITHUB_TOKEN lacks workflows permission. Continuing build from locally rebased code."
+                TARGET_SHA="$BEFORE"
+              else
+                echo "::error::Failed to push rebased branch to origin."
+                exit 1
+              fi
+            fi
           else
             echo "Already up to date with upstream/main."
           fi
+          echo "release_target=${TARGET_SHA}" >> "$GITHUB_OUTPUT"
           git remote remove upstream || true
 
       - name: Compute release tag and version
@@ -212,10 +224,12 @@ jobs:
           PKG_VER: ${{ steps.meta.outputs.version }}
           UPSTREAM_TAG: ${{ steps.meta.outputs.upstream_tag }}
           SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
+          RELEASE_TARGET: ${{ steps.sync.outputs.release_target }}
         shell: bash
         run: |
           set -euo pipefail
           HEAD_SHA="$(git rev-parse HEAD)"
+          TARGET_SHA="${RELEASE_TARGET:-$HEAD_SHA}"
           NOTES="Unsigned Windows build synced with upstream ${UPSTREAM_TAG} (branch \`${GITHUB_REF_NAME}\`, commit \`${SHORT_SHA}\`) with browser SSL certificate ignore toggle and LAN certificate prompt."
           mapfile -t ASSETS < <(find dist -maxdepth 1 -type f \( -name "*.exe" -o -name "*.blockmap" -o -name "latest*.yml" \))
           if [ "${#ASSETS[@]}" -eq 0 ]; then
@@ -230,7 +244,7 @@ jobs:
           else
             gh release create "$TAG" "${ASSETS[@]}" \
               -R "$GH_REPO" \
-              --target "$HEAD_SHA" \
+              --target "$TARGET_SHA" \
               --title "Orca Custom Win v${PKG_VER} (${SHORT_SHA})" \
               --notes "$NOTES"
           fi
